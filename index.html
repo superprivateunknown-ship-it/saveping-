@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#784B2A" />
+  <title>Saveping - เปรียบเทียบราคา & คำนวณต้นทุน</title>
+  
+  <!-- Google Fonts: Prompt & Anuphan for modern, clean Thai typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- HTML5-QRCode for camera barcode scanning -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Anuphan', 'Prompt', 'sans-serif'],
+            display: ['Prompt', 'sans-serif'],
+          },
+          colors: {
+            caramel: {
+              50: '#FDF9F3',
+              100: '#F8EFE2',
+              200: '#EFE0C9',
+              300: '#E2C6A1',
+              400: '#D1A572',
+              500: '#B8824B',
+              600: '#966336',
+              700: '#784B2A',
+              800: '#5C3820',
+              900: '#3E2414',
+            },
+            butter: {
+              50: '#FFFDF5',
+              100: '#FFF9DB',
+              200: '#FFF0B3',
+              300: '#FFE27A',
+              400: '#FFD03B',
+              500: '#F5B800',
+              600: '#D49600',
+            }
+          },
+          boxShadow: {
+            'soft': '0 10px 25px -5px rgba(120, 75, 42, 0.08), 0 4px 10px -2px rgba(120, 75, 42, 0.04)',
+            'sticker': '0 4px 10px rgba(92, 56, 32, 0.16)',
+            'floating': '0 12px 30px rgba(120, 75, 42, 0.18)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #FDF9F3;
+      color: #3E2414;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+    }
+
+    /* Cute Sticker Style: White thick outline + soft drop shadow + playful tilt */
+    .sticker {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0px 3px 5px rgba(92, 56, 32, 0.18));
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      user-select: none;
+    }
+    .sticker:hover, .sticker:active {
+      transform: scale(1.12) rotate(4deg);
+    }
+
+    /* Red Outlined Badge for "ถูกกว่า" */
+    .cheaper-badge {
+      border: 2px solid #EF4444;
+      background-color: #FEF2F2;
+      color: #DC2626;
+      box-shadow: 0 2px 6px rgba(239, 68, 68, 0.15);
+      animation: pulseSubtle 2.5s infinite;
+    }
+
+    @keyframes pulseSubtle {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    /* Custom Scrollbar hide for clean mobile horizontal pills */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth tab & modal transitions */
+    .fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-up {
+      animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    /* PIN Keypad press effect */
+    .pin-btn:active {
+      transform: scale(0.92);
+      background-color: #FFE27A;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-butter-300 selection:text-caramel-900">
+
+  <!-- ==================== LOCK SCREEN (PIN 4-6 DIGITS) ==================== -->
+  <div id="pin-screen" class="fixed inset-0 z-50 hidden flex-col items-center justify-between bg-gradient-to-b from-caramel-50 via-butter-50 to-caramel-100 p-6">
+    <div class="w-full max-w-sm flex flex-col items-center mt-8 text-center">
+      <!-- Cute Drink & Sparkle Sticker -->
+      <div class="sticker mb-3">
+        <svg width="76" height="76" viewBox="0 0 80 80" fill="none">
+          <circle cx="40" cy="40" r="35" fill="#FFF" stroke="#FFF" stroke-width="6"/>
+          <circle cx="40" cy="40" r="32" fill="#FFE27A"/>
+          <!-- Cup -->
+          <path d="M27 33H53L49 58C48.7 59.7 47.2 61 45.5 61H34.5C32.8 61 31.3 59.7 31 58L27 33Z" fill="#B8824B" stroke="#5C3820" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M24 30C24 28.3 25.3 27 27 27H53C54.7 27 56 28.3 56 30V33H24V30Z" fill="#FFF9DB" stroke="#5C3820" stroke-width="2.5"/>
+          <path d="M44 27L48 16" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/>
+          <!-- Sparkle -->
+          <path d="M20 20L22 24L26 26L22 28L20 32L18 28L14 26L18 24L20 20Z" fill="#F5B800"/>
+          <circle cx="59" cy="22" r="2.5" fill="#F5B800"/>
+        </svg>
+      </div>
+      <h1 class="font-display text-2xl font-bold text-caramel-800">Saveping</h1>
+      <p id="pin-prompt-text" class="text-sm text-caramel-600 mt-1 font-medium">กรุณากรอกรหัส PIN เพื่อเข้าใช้งาน</p>
+
+      <!-- PIN Dots Indicator -->
+      <div id="pin-dots" class="flex items-center justify-center gap-3 my-7 h-6">
+        <!-- Injected via JS -->
+      </div>
+      <p id="pin-error-msg" class="text-xs font-semibold text-red-500 h-4"></p>
+    </div>
+
+    <!-- Numeric Keypad -->
+    <div class="w-full max-w-xs grid grid-cols-3 gap-3.5 mb-6">
+      <button type="button" onclick="handlePinKey('1')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">1</button>
+      <button type="button" onclick="handlePinKey('2')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">2</button>
+      <button type="button" onclick="handlePinKey('3')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">3</button>
+      <button type="button" onclick="handlePinKey('4')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">4</button>
+      <button type="button" onclick="handlePinKey('5')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">5</button>
+      <button type="button" onclick="handlePinKey('6')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">6</button>
+      <button type="button" onclick="handlePinKey('7')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">7</button>
+      <button type="button" onclick="handlePinKey('8')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">8</button>
+      <button type="button" onclick="handlePinKey('9')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">9</button>
+      <button type="button" id="pin-confirm-btn" onclick="submitPinEntry()" class="pin-btn h-16 rounded-2xl bg-butter-400 shadow-soft text-sm font-display font-bold text-caramel-900 border border-butter-500/40 flex items-center justify-center">ตกลง</button>
+      <button type="button" onclick="handlePinKey('0')" class="pin-btn h-16 rounded-2xl bg-white shadow-soft text-2xl font-display font-bold text-caramel-800 border border-caramel-200/70">0</button>
+      <button type="button" onclick="handlePinBackspace()" class="pin-btn h-16 rounded-2xl bg-caramel-100 shadow-soft text-caramel-700 flex items-center justify-center border border-caramel-200">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP CONTAINER ==================== -->
+  <div id="app-wrapper" class="min-h-screen max-w-lg mx-auto pb-28 relative flex flex-col">
+    
+    <!-- TOP HEADER -->
+    <header class="sticky top-0 z-30 bg-caramel-50/90 backdrop-blur-md px-4 pt-3.5 pb-2.5 border-b border-caramel-200/60">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <!-- Brand Logo + Cute Sticker Sparkle -->
+          <div class="relative">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-butter-400 to-butter-500 flex items-center justify-center shadow-sm border-2 border-white">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M6 8H18L16.5 19C16.3 20.1 15.4 21 14.3 21H9.7C8.6 21 7.7 20.1 7.5 19L6 8Z" fill="#784B2A"/>
+                <rect x="4.5" y="5.5" width="15" height="3" rx="1.5" fill="#FFFDF5" stroke="#784B2A" stroke-width="1.5"/>
+                <path d="M14 5.5L16 2" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <!-- Mini Star Sticker -->
+            <span class="sticker absolute -top-1.5 -right-1.5">
+              <svg width="18" height="18" viewBox="0 0 24 24">
+                <path d="M12 2L14.8 8.5L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.5L12 2Z" fill="#FFD03B" stroke="#FFF" stroke-width="2.5" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-display text-xl font-bold text-caramel-800 tracking-tight">Saveping</h1>
+              <span id="offline-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-caramel-200 text-caramel-800">ออฟไลน์</span>
+            </div>
+            <p class="text-[11px] text-caramel-600 font-medium">เช็กราคาคุ้มค่า & คำนวณต้นทุนร้าน</p>
+          </div>
+        </div>
+
+        <!-- Quick Header Actions -->
+        <div class="flex items-center gap-1.5">
+          <button onclick="openBarcodeScanner('search')" title="สแกนบาร์โค้ดค้นหา" class="p-2.5 rounded-2xl bg-butter-200 hover:bg-butter-300 text-caramel-800 transition shadow-sm border border-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m4-8v8m4-8v8m3-8v8"/>
+            </svg>
+          </button>
+          <button id="header-lock-btn" onclick="lockAppNow()" title="ล็อกหน้าจอ" class="hidden p-2.5 rounded-2xl bg-white hover:bg-caramel-100 text-caramel-700 transition shadow-sm border border-caramel-200/70">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: COMPARE PRICES (เปรียบเทียบราคา) ==================== -->
+    <main id="tab-compare" class="flex-1 px-4 pt-3 space-y-4 fade-in">
+      
+      <!-- Search & Barcode Input Bar -->
+      <div class="relative flex items-center gap-2">
+        <div class="relative flex-1">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-caramel-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </span>
+          <input id="search-input" type="text" oninput="renderProducts()" placeholder="ค้นหาชื่อสินค้า, ร้านค้า หรือบาร์โค้ด..." 
+            class="w-full pl-10 pr-9 py-3 rounded-2xl bg-white border border-caramel-200/80 text-sm text-caramel-900 placeholder-caramel-400 focus:outline-none focus:ring-2 focus:ring-butter-400 shadow-soft" />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-caramel-400 hover:text-caramel-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <button onclick="openProductModal()" class="px-4 py-3 rounded-2xl bg-caramel-700 hover:bg-caramel-800 text-butter-100 font-display font-semibold text-sm shadow-soft flex items-center gap-1.5 shrink-0 transition active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>เพิ่มสินค้า</span>
+        </button>
+      </div>
+
+      <!-- Category Pills Filter + Manage Category Button -->
+      <div class="flex items-center gap-2">
+        <div id="category-pills" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <!-- Category pills rendered by JS -->
+        </div>
+        <button onclick="openCategoryModal()" title="จัดการกลุ่มสินค้า" class="p-2 rounded-xl bg-white border border-caramel-200 text-caramel-700 hover:bg-butter-100 shrink-0 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+        </button>
+      </div>
+
+      <!-- Summary Banner with Cute Sticker -->
+      <div class="relative bg-gradient-to-r from-butter-200 via-butter-100 to-caramel-100 rounded-3xl p-4 border border-white shadow-soft overflow-visible">
+        <!-- Cute Price Tag & Heart Sticker at Top Right -->
+        <div class="sticker absolute -top-3.5 -right-2 rotate-6">
+          <svg width="46" height="46" viewBox="0 0 52 52" fill="none">
+            <path d="M12 14C12 11.8 13.8 10 16 10H28.3C29.4 10 30.4 10.4 31.1 11.2L42.8 22.9C44.4 24.5 44.4 27 42.8 28.6L28.6 42.8C27 44.4 24.5 44.4 22.9 42.8L11.2 31.1C10.4 30.4 10 29.4 10 28.3V16C10 13.8 11.8 12 14 12" fill="#FFD03B" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M12 14C12 11.8 13.8 10 16 10H28.3C29.4 10 30.4 10.4 31.1 11.2L42.8 22.9C44.4 24.5 44.4 27 42.8 28.6L28.6 42.8C27 44.4 24.5 44.4 22.9 42.8L11.2 31.1C10.4 30.4 10 29.4 10 28.3V16C10 13.8 11.8 12 14 12" fill="#FFD03B" stroke="#784B2A" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="18" cy="18" r="2.5" fill="#FFF"/>
+            <!-- Little Heart -->
+            <path d="M27 24C25.5 22.5 23 22.8 22 24.5C21 22.8 18.5 22.5 17 24C15.5 25.5 15.8 28 17.5 29.5L22 33.5L26.5 29.5C28.2 28 28.5 25.5 27 24Z" fill="#EF4444"/>
+          </svg>
+        </div>
+
+        <div class="flex items-center justify-between pr-9">
+          <div>
+            <p class="text-xs font-semibold text-caramel-700">รายการที่บันทึกไว้ทั้งหมด</p>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="total-products-count" class="font-display text-2xl font-bold text-caramel-900">0</span>
+              <span class="text-xs text-caramel-600 font-medium">รายการสินค้า / วัตถุดิบ</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="inline-block text-[11px] font-semibold bg-white/80 text-caramel-800 px-2.5 py-1 rounded-xl border border-caramel-200/60">
+              เทียบราคาต่อหน่วยอัตโนมัติ
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product List Container -->
+      <div id="product-list" class="space-y-4 pb-4">
+        <!-- Cards rendered dynamically by JS -->
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: RECIPE & COST CALCULATOR (คำนวณต้นทุนสูตร) ==================== -->
+    <main id="tab-recipes" class="hidden flex-1 px-4 pt-3 space-y-4 fade-in">
+      
+      <!-- Header Banner with Cute Drink & Sparkle Sticker -->
+      <div class="relative bg-gradient-to-br from-caramel-700 to-caramel-800 text-white rounded-3xl p-4 shadow-soft">
+        <!-- Cute Drink Sticker -->
+        <div class="sticker absolute -top-3 right-3 -rotate-6">
+          <svg width="52" height="52" viewBox="0 0 60 60" fill="none">
+            <circle cx="30" cy="30" r="26" fill="#FFF"/>
+            <circle cx="30" cy="30" r="23" fill="#FFF9DB"/>
+            <path d="M21 25H39L36.5 43C36.3 44.1 35.3 45 34.2 45H25.8C24.7 45 23.7 44.1 23.5 43L21 25Z" fill="#D1A572" stroke="#5C3820" stroke-width="2"/>
+            <rect x="19" y="21.5" width="22" height="3.5" rx="1.75" fill="#FFD03B" stroke="#5C3820" stroke-width="1.8"/>
+            <path d="M33 21.5L36 13" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M15 16L16.5 19L19.5 20.5L16.5 22L15 25L13.5 22L10.5 20.5L13.5 19L15 16Z" fill="#F5B800"/>
+          </svg>
+        </div>
+
+        <h2 class="font-display text-lg font-bold text-butter-200">คำนวณต้นทุนเมนู & กำไร</h2>
+        <p class="text-xs text-caramel-100/90 mt-0.5 pr-12">ดึงราคาถูกที่สุดจากวัตถุดิบที่บันทึกไว้ มาคำนวณต้นทุนต่อแก้ว/ชิ้นอัตโนมัติ</p>
+
+        <div class="mt-3 flex items-center justify-between bg-caramel-900/40 rounded-2xl p-2.5 border border-caramel-500/30">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-butter-100 font-medium">% กำไรเป้าหมายเริ่มต้น:</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="global-profit-input" type="number" min="0" max="1000" step="1" onchange="updateGlobalProfit(this.value)"
+              class="w-16 text-center py-1 px-2 rounded-xl bg-butter-300 text-caramel-900 font-display font-bold text-sm focus:outline-none" />
+            <span class="text-xs font-bold text-butter-200">%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Recipe Button -->
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-caramel-800 text-base">สูตรเมนูของคุณ (<span id="recipe-count">0</span>)</h3>
+        <button onclick="openRecipeModal()" class="px-4 py-2.5 rounded-2xl bg-butter-400 hover:bg-butter-500 text-caramel-900 font-display font-bold text-sm shadow-soft flex items-center gap-1.5 transition active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>สร้างสูตรใหม่</span>
+        </button>
+      </div>
+
+      <!-- Recipes Container -->
+      <div id="recipe-list" class="space-y-4 pb-4">
+        <!-- Rendered via JS -->
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: SETTINGS & BACKUP (ตั้งค่า & สำรองข้อมูล) ==================== -->
+    <main id="tab-settings" class="hidden flex-1 px-4 pt-3 space-y-4 fade-in">
+      
+      <!-- Backup & Restore Card -->
+      <div class="relative bg-white rounded-3xl p-5 shadow-soft border border-caramel-200/70">
+        <!-- Cute Star & Sparkle Sticker -->
+        <div class="sticker absolute -top-3 right-4 rotate-12">
+          <svg width="42" height="42" viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="20" fill="#FFF"/>
+            <path d="M24 8L27.8 17.5L38 18.5L30.2 25.2L32.6 35L24 29.8L15.4 35L17.8 25.2L10 18.5L20.2 17.5L24 8Z" fill="#FFD03B" stroke="#784B2A" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <h3 class="font-display font-bold text-caramel-800 text-base flex items-center gap-2">
+          <span>สำรองและกู้คืนข้อมูล (.json)</span>
+        </h3>
+        <p class="text-xs text-caramel-600 mt-1 leading-relaxed">
+          ข้อมูลทั้งหมดถูกบันทึกอัตโนมัติในเครื่องของคุณ คุณสามารถส่งออกไฟล์สำรองเก็บไว้ หรือนำเข้าไฟล์เพื่อกู้คืนข้อมูลได้ทุกเมื่อ
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <button onclick="exportBackupJSON()" class="py-3 px-3 rounded-2xl bg-caramel-700 hover:bg-caramel-800 text-butter-100 font-display font-semibold text-xs flex flex-col items-center justify-center gap-1.5 shadow-sm transition active:scale-95">
+            <svg class="w-5 h-5 text-butter-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>ส่งออกไฟล์สำรอง</span>
+          </button>
+
+          <label class="py-3 px-3 rounded-2xl bg-butter-200 hover:bg-butter-300 text-caramel-900 font-display font-semibold text-xs flex flex-col items-center justify-center gap-1.5 shadow-sm cursor-pointer transition active:scale-95 text-center">
+            <svg class="w-5 h-5 text-caramel-800" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span>นำเข้าไฟล์สำรอง</span>
+            <input id="import-json-input" type="file" accept=".json,application/json" onchange="handleImportFile(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- PIN Security Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-soft border border-caramel-200/70 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-display font-bold text-caramel-800 text-base">ระบบล็อกรหัส PIN (4-6 หลัก)</h3>
+            <p id="pin-status-desc" class="text-xs text-caramel-600 mt-0.5">ยังไม่ได้ตั้งรหัส PIN ป้องกันการเข้าแอป</p>
+          </div>
+          <span id="pin-status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-caramel-100 text-caramel-600">ปิดอยู่</span>
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button onclick="startSetupPin()" id="btn-setup-pin" class="flex-1 py-2.5 px-4 rounded-2xl bg-butter-400 hover:bg-butter-500 text-caramel-900 font-display font-bold text-xs shadow-sm transition">
+            ตั้งรหัส PIN ใหม่
+          </button>
+          <button onclick="confirmDisablePin()" id="btn-disable-pin" class="hidden py-2.5 px-4 rounded-2xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-display font-bold text-xs transition">
+            ปิดรหัส PIN
+          </button>
+        </div>
+      </div>
+
+      <!-- App Info & Storage Status -->
+      <div class="bg-caramel-100/80 rounded-3xl p-4 border border-caramel-200/60 text-xs text-caramel-700 space-y-1.5">
+        <div class="flex items-center justify-between font-semibold">
+          <span>สถานะการจัดเก็บข้อมูลถาวร:</span>
+          <span class="text-emerald-700 flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> บันทึกอัตโนมัติ (Local Storage)
+          </span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>การทำงานแบบออฟไลน์ (PWA / Service Worker):</span>
+          <span id="sw-status-text" class="font-medium text-caramel-800">พร้อมใช้งาน</span>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-caramel-200/80 px-4 py-2 shadow-[0_-8px_20px_rgba(120,75,42,0.06)]">
+      <div class="max-w-lg mx-auto grid grid-cols-3 gap-2">
+        <button onclick="switchTab('compare')" id="nav-compare" class="nav-btn flex flex-col items-center justify-center py-2 px-2 rounded-2xl bg-butter-200 text-caramel-900 font-display font-bold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+          <span class="text-[11px]">เทียบราคา</span>
+        </button>
+
+        <button onclick="switchTab('recipes')" id="nav-recipes" class="nav-btn flex flex-col items-center justify-center py-2 px-2 rounded-2xl text-caramel-500 hover:bg-caramel-50 font-display font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <span class="text-[11px]">สูตร & ต้นทุน</span>
+        </button>
+
+        <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center justify-center py-2 px-2 rounded-2xl text-caramel-500 hover:bg-caramel-50 font-display font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="text-[11px]">สำรอง & PIN</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT PRODUCT & STORE PRICES ==================== -->
+  <div id="product-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-caramel-900/50 backdrop-blur-xs">
+    <div class="w-full max-w-lg bg-caramel-50 rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-floating slide-up border border-caramel-200">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-white rounded-t-3xl border-b border-caramel-200/70 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="sticker">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="14" fill="#FFE27A" stroke="#FFF" stroke-width="2"/>
+              <path d="M16 10V22M10 16H22" stroke="#784B2A" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <h3 id="product-modal-title" class="font-display font-bold text-lg text-caramel-800">เพิ่มสินค้าเปรียบเทียบ</h3>
+        </div>
+        <button onclick="closeProductModal()" class="p-2 rounded-full bg-caramel-100 text-caramel-700 hover:bg-caramel-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <input type="hidden" id="edit-product-id" />
+
+        <!-- Product Name -->
+        <div>
+          <label class="block text-xs font-bold text-caramel-700 mb-1">ชื่อสินค้า / วัตถุดิบ *</label>
+          <input id="prod-name" type="text" placeholder="เช่น นมข้นหวาน, เมล็ดกาแฟคั่วกลาง, แก้ว 22 ออนซ์"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+        </div>
+
+        <!-- Category & Base Unit -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-caramel-700 mb-1">กลุ่มสินค้า</label>
+            <select id="prod-category" class="w-full px-3 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-caramel-700 mb-1">หน่วยวัดมาตรฐาน *</label>
+            <select id="prod-unit" onchange="updateStoreUnitLabels()" class="w-full px-3 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400">
+              <option value="กรัม (g)">กรัม (g)</option>
+              <option value="มิลลิลิตร (ml)">มิลลิลิตร (ml)</option>
+              <option value="ชิ้น / ใบ">ชิ้น / ใบ</option>
+              <option value="กิโลกรัม (kg)">กิโลกรัม (kg)</option>
+              <option value="ลิตร (L)">ลิตร (L)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Barcode with Scan Button -->
+        <div>
+          <label class="block text-xs font-bold text-caramel-700 mb-1">รหัสบาร์โค้ด (ถ้ามี)</label>
+          <div class="flex gap-2">
+            <input id="prod-barcode" type="text" placeholder="สแกนหรือพิมพ์เลขบาร์โค้ด"
+              class="flex-1 px-3.5 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+            <button type="button" onclick="openBarcodeScanner('product')" class="px-3.5 py-2.5 rounded-2xl bg-butter-300 hover:bg-butter-400 text-caramel-900 font-bold text-xs flex items-center gap-1.5 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m4-8v8m4-8v8m3-8v8"/></svg>
+              <span>สแกน</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Store Prices Section -->
+        <div class="pt-2 border-t border-caramel-200/80">
+          <div class="flex items-center justify-between mb-2.5">
+            <label class="text-xs font-bold text-caramel-800">ราคาแต่ละร้านค้า (เปรียบเทียบความคุ้มค่า)</label>
+            <button type="button" onclick="addStoreInputRow()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-butter-300 hover:bg-butter-400 text-caramel-900 flex items-center gap-1">
+              <span>+ เพิ่มร้านค้า</span>
+            </button>
+          </div>
+
+          <div id="store-inputs-container" class="space-y-3">
+            <!-- Store input rows added dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 bg-white border-t border-caramel-200/70 flex gap-2.5">
+        <button type="button" onclick="closeProductModal()" class="flex-1 py-3 rounded-2xl bg-caramel-100 text-caramel-700 font-display font-bold text-sm">ยกเลิก</button>
+        <button type="button" onclick="saveProduct()" class="flex-2 w-2/3 py-3 rounded-2xl bg-caramel-700 hover:bg-caramel-800 text-butter-200 font-display font-bold text-sm shadow-soft">บันทึกข้อมูลสินค้า</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT RECIPE ==================== -->
+  <div id="recipe-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-caramel-900/50 backdrop-blur-xs">
+    <div class="w-full max-w-lg bg-caramel-50 rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-floating slide-up border border-caramel-200">
+      <div class="px-5 py-4 bg-white rounded-t-3xl border-b border-caramel-200/70 flex items-center justify-between">
+        <h3 id="recipe-modal-title" class="font-display font-bold text-lg text-caramel-800">สร้างสูตรเมนูใหม่</h3>
+        <button onclick="closeRecipeModal()" class="p-2 rounded-full bg-caramel-100 text-caramel-700">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <input type="hidden" id="edit-recipe-id" />
+
+        <div>
+          <label class="block text-xs font-bold text-caramel-700 mb-1">ชื่อเมนู *</label>
+          <input id="rec-name" type="text" placeholder="เช่น เอสเพรสโซ่เย็น 22 ออนซ์, ชาไทยไข่มุก"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-caramel-700 mb-1">จำนวนที่ได้ต่อสูตร (แก้ว/ชิ้น)</label>
+            <input id="rec-yield" type="number" min="1" step="1" value="1" oninput="previewRecipeCalculation()"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm font-bold text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-caramel-700 mb-1">% กำไรที่ต้องการ</label>
+            <input id="rec-profit" type="number" min="0" step="1" value="50" oninput="previewRecipeCalculation()"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-caramel-200 text-sm font-bold text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+          </div>
+        </div>
+
+        <!-- Ingredients List -->
+        <div class="pt-2 border-t border-caramel-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold text-caramel-800">สัดส่วนวัตถุดิบที่ใช้</label>
+            <button type="button" onclick="addRecipeIngredientRow()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-butter-300 hover:bg-butter-400 text-caramel-900">
+              + เพิ่มวัตถุดิบ
+            </button>
+          </div>
+          <div id="recipe-ingredients-container" class="space-y-2.5">
+            <!-- Ingredient rows -->
+          </div>
+        </div>
+
+        <!-- Live Preview Box -->
+        <div class="bg-butter-100 rounded-2xl p-3.5 border border-butter-300 space-y-1.5">
+          <div class="flex justify-between text-xs text-caramel-700">
+            <span>ต้นทุนรวมทั้งสูตร:</span>
+            <span id="preview-total-cost" class="font-bold">0.00 ฿</span>
+          </div>
+          <div class="flex justify-between text-xs text-caramel-700">
+            <span>ต้นทุนต่อ 1 แก้ว/ชิ้น:</span>
+            <span id="preview-unit-cost" class="font-bold text-caramel-900">0.00 ฿</span>
+          </div>
+          <div class="flex justify-between text-sm font-display font-bold text-caramel-900 pt-1 border-t border-butter-300">
+            <span>ราคาขายแนะนำ (+กำไร):</span>
+            <span id="preview-sell-price" class="text-emerald-700">0.00 ฿</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-white border-t border-caramel-200/70 flex gap-2.5">
+        <button type="button" onclick="closeRecipeModal()" class="flex-1 py-3 rounded-2xl bg-caramel-100 text-caramel-700 font-display font-bold text-sm">ยกเลิก</button>
+        <button type="button" onclick="saveRecipe()" class="flex-2 w-2/3 py-3 rounded-2xl bg-caramel-700 hover:bg-caramel-800 text-butter-200 font-display font-bold text-sm shadow-soft">บันทึกสูตรเมนู</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MANAGE CATEGORIES ==================== -->
+  <div id="category-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-caramel-900/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-floating space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-base text-caramel-800">จัดการกลุ่มสินค้า</h3>
+        <button onclick="closeCategoryModal()" class="p-1.5 rounded-full bg-caramel-100 text-caramel-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="new-category-input" type="text" placeholder="ชื่อกลุ่มใหม่ เช่น ไซรัป, บรรจุภัณฑ์"
+          class="flex-1 px-3 py-2 rounded-xl bg-caramel-50 border border-caramel-200 text-sm focus:outline-none focus:ring-2 focus:ring-butter-400" />
+        <button onclick="addNewCategory()" class="px-4 py-2 rounded-xl bg-butter-400 text-caramel-900 font-bold text-xs">เพิ่ม</button>
+      </div>
+
+      <div id="manage-category-list" class="max-h-56 overflow-y-auto space-y-2">
+        <!-- Categories list -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BARCODE SCANNER ==================== -->
+  <div id="scanner-modal" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-caramel-900/90 p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl overflow-hidden shadow-floating">
+      <div class="px-4 py-3 bg-caramel-800 text-butter-100 flex items-center justify-between">
+        <span class="font-display font-bold text-sm">สแกนบาร์โค้ดสินค้า</span>
+        <button onclick="closeBarcodeScanner()" class="p-1 rounded-full bg-caramel-700 text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-4 bg-black">
+        <div id="qr-reader" class="w-full rounded-2xl overflow-hidden"></div>
+      </div>
+      <div class="p-3.5 text-center bg-caramel-50">
+        <p class="text-xs text-caramel-700 font-medium">นำกล้องส่องไปที่บาร์โค้ดบนบรรจุภัณฑ์</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-APP CONFIRMATION DIALOG (NO window.confirm) ==================== -->
+  <div id="confirm-dialog" class="fixed inset-0 z-50 hidden items-center justify-center bg-caramel-900/50 backdrop-blur-xs p-5">
+    <div class="w-full max-w-xs bg-white rounded-3xl p-5 shadow-floating text-center space-y-4 border border-caramel-200">
+      <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 mx-auto flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      </div>
+      <div>
+        <h4 id="confirm-title" class="font-display font-bold text-base text-caramel-900">ยืนยันการทำรายการ</h4>
+        <p id="confirm-message" class="text-xs text-caramel-600 mt-1">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+      </div>
+      <div class="flex gap-2.5">
+        <button id="confirm-cancel-btn" class="flex-1 py-2.5 rounded-2xl bg-caramel-100 text-caramel-700 font-display font-bold text-xs">ยกเลิก</button>
+        <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-2xl bg-red-500 text-white font-display font-bold text-xs shadow-sm">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-APP TOAST NOTIFICATION (NO alert) ==================== -->
+  <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+    <div id="toast-content" class="px-4 py-2.5 rounded-2xl bg-caramel-800 text-butter-100 font-display font-semibold text-xs shadow-floating flex items-center gap-2 border border-caramel-600">
+      <span id="toast-icon">✨</span>
+      <span id="toast-text">บันทึกเรียบร้อย</span>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    /**
+     * SAVEPING - Persistent LocalStorage Architecture
+     * Rule: Never reset or overwrite existing user data on load/refresh.
+     * Only initialize default structure if key does not exist at all.
+     */
+    const STORAGE_KEY = 'saveping_app_data_v1';
+
+    let appState = {
+      categories: ['วัตถุดิบหลัก', 'นม & ครีม', 'ไซรัป & ผงชง', 'บรรจุภัณฑ์'],
+      products: [],
+      recipes: [],
+      settings: {
+        defaultProfitPercent: 50,
+        pinCode: null // string of 4-6 digits or null
+      }
+    };
+
+    let selectedCategory = 'ทั้งหมด';
+    let html5QrCode = null;
+    let scannerTarget = 'search'; // 'search' or 'product'
+
+    // PIN Screen State
+    let pinMode = 'unlock'; // 'unlock' | 'setup_new' | 'setup_confirm'
+    let pinBuffer = '';
+    let tempNewPin = '';
+
+    // ==================== 1. PERSISTENCE ENGINE ====================
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+          const parsed = JSON.parse(raw);
+          // Merge carefully while preserving all user records
+          appState = {
+            categories: Array.isArray(parsed.categories) && parsed.categories.length > 0
+              ? parsed.categories
+              : ['วัตถุดิบหลัก', 'นม & ครีม', 'ไซรัป & ผงชง', 'บรรจุภัณฑ์'],
+            products: Array.isArray(parsed.products) ? parsed.products : [],
+            recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
+            settings: {
+              defaultProfitPercent: typeof parsed.settings?.defaultProfitPercent === 'number'
+                ? parsed.settings.defaultProfitPercent
+                : 50,
+              pinCode: parsed.settings?.pinCode || null
+            }
+          };
+        } else {
+          // First-time ever launch: save initial empty structure without overwriting anything
+          saveAppState();
+        }
+      } catch (err) {
+        console.error('Failed to load LocalStorage:', err);
+        showToast('เกิดข้อผิดพลาดในการอ่านข้อมูลในเครื่อง', '⚠️');
+      }
+    }
+
+    function saveAppState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Failed to save LocalStorage:', err);
+        showToast('พื้นที่จัดเก็บเต็ม ไม่สามารถบันทึกได้', '⚠️');
+      }
+    }
+
+    // ==================== 2. OFFLINE SERVICE WORKER (BLOB REGISTRATION ON HTTPS) ====================
+    function registerOfflineServiceWorker() {
+      if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+        const swCode = `
+          const CACHE_NAME = 'saveping-offline-v1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => {
+                return cache.addAll([self.location.href]).catch(() => {});
+              })
+            );
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => {
+                const fetched = fetch(event.request).then((networkRes) => {
+                  const clone = networkRes.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                  return networkRes;
+                }).catch(() => cached);
+                return cached || fetched;
+              })
+            );
+          });
+        `;
+        try {
+          const blob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(blob);
+          navigator.serviceWorker.register(swUrl)
+            .then(() => {
+              const el = document.getElementById('sw-status-text');
+              if (el) el.textContent = 'พร้อมใช้งานออฟไลน์ (Active)';
+            })
+            .catch(() => {});
+        } catch (e) {}
+      }
+
+      // Network status badge
+      const updateOnlineStatus = () => {
+        const badge = document.getElementById('offline-badge');
+        if (!navigator.onLine) {
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      };
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+      updateOnlineStatus();
+    }
+
+    // ==================== 3. PIN LOCK SYSTEM (4-6 DIGITS) ====================
+    function initPinSecurity() {
+      updatePinSettingsUI();
+      if (appState.settings.pinCode) {
+        pinMode = 'unlock';
+        pinBuffer = '';
+        document.getElementById('pin-prompt-text').textContent = 'กรุณากรอกรหัส PIN เพื่อเข้าใช้งาน';
+        document.getElementById('pin-error-msg').textContent = '';
+        renderPinDots();
+        const screen = document.getElementById('pin-screen');
+        screen.classList.remove('hidden');
+        screen.classList.add('flex');
+      }
+    }
+
+    function lockAppNow() {
+      if (!appState.settings.pinCode) return;
+      pinMode = 'unlock';
+      pinBuffer = '';
+      document.getElementById('pin-prompt-text').textContent = 'กรุณากรอกรหัส PIN เพื่อเข้าใช้งาน';
+      document.getElementById('pin-error-msg').textContent = '';
+      renderPinDots();
+      const screen = document.getElementById('pin-screen');
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+    }
+
+    function startSetupPin() {
+      pinMode = 'setup_new';
+      pinBuffer = '';
+      tempNewPin = '';
+      document.getElementById('pin-prompt-text').textContent = 'ตั้งรหัส PIN ใหม่ (4 ถึง 6 หลัก) แล้วกดตกลง';
+      document.getElementById('pin-error-msg').textContent = '';
+      renderPinDots();
+      const screen = document.getElementById('pin-screen');
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+    }
+
+    function handlePinKey(digit) {
+      if (pinBuffer.length >= 6) return;
+      pinBuffer += digit;
+      document.getElementById('pin-error-msg').textContent = '';
+      renderPinDots();
+
+      // Auto-unlock immediately when exact saved PIN length matches
+      if (pinMode === 'unlock' && appState.settings.pinCode && pinBuffer === appState.settings.pinCode) {
+        setTimeout(() => {
+          document.getElementById('pin-screen').classList.add('hidden');
+          document.getElementById('pin-screen').classList.remove('flex');
+          pinBuffer = '';
+        }, 120);
+      }
+    }
+
+    function handlePinBackspace() {
+      if (pinBuffer.length > 0) {
+        pinBuffer = pinBuffer.slice(0, -1);
+        renderPinDots();
+      }
+    }
+
+    function submitPinEntry() {
+      if (pinMode === 'unlock') {
+        if (pinBuffer === appState.settings.pinCode) {
+          document.getElementById('pin-screen').classList.add('hidden');
+          document.getElementById('pin-screen').classList.remove('flex');
+          pinBuffer = '';
+        } else {
+          document.getElementById('pin-error-msg').textContent = 'รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่';
+          pinBuffer = '';
+          renderPinDots();
+        }
+      } else if (pinMode === 'setup_new') {
+        if (pinBuffer.length < 4 || pinBuffer.length > 6) {
+          document.getElementById('pin-error-msg').textContent = 'กรุณาตั้งรหัส 4 ถึง 6 หลัก';
+          return;
+        }
+        tempNewPin = pinBuffer;
+        pinBuffer = '';
+        pinMode = 'setup_confirm';
+        document.getElementById('pin-prompt-text').textContent = 'กรอกรหัส PIN เดิมอีกครั้งเพื่อยืนยัน';
+        document.getElementById('pin-error-msg').textContent = '';
+        renderPinDots();
+      } else if (pinMode === 'setup_confirm') {
+        if (pinBuffer === tempNewPin) {
+          appState.settings.pinCode = tempNewPin;
+          saveAppState();
+          updatePinSettingsUI();
+          document.getElementById('pin-screen').classList.add('hidden');
+          document.getElementById('pin-screen').classList.remove('flex');
+          pinBuffer = '';
+          showToast('ตั้งรหัส PIN เรียบร้อยแล้ว 🔒', '✨');
+        } else {
+          document.getElementById('pin-error-msg').textContent = 'รหัสไม่ตรงกัน กรุณาเริ่มตั้งใหม่';
+          pinMode = 'setup_new';
+          pinBuffer = '';
+          tempNewPin = '';
+          document.getElementById('pin-prompt-text').textContent = 'ตั้งรหัส PIN ใหม่ (4 ถึง 6 หลัก) แล้วกดตกลง';
+          renderPinDots();
+        }
+      }
+    }
+
+    function renderPinDots() {
+      const container = document.getElementById('pin-dots');
+      const totalSlots = Math.max(4, pinBuffer.length);
+      let html = '';
+      for (let i = 0; i < totalSlots; i++) {
+        const filled = i < pinBuffer.length;
+        html += `<span class="w-4 h-4 rounded-full transition-all ${filled ? 'bg-caramel-700 scale-110' : 'bg-caramel-200 border border-caramel-400'}"></span>`;
+      }
+      container.innerHTML = html;
+    }
+
+    function confirmDisablePin() {
+      openConfirmDialog(
+        'ปิดการใช้งานรหัส PIN',
+        'คุณต้องการยกเลิกการล็อกรหัส PIN ใช่หรือไม่?',
+        () => {
+          appState.settings.pinCode = null;
+          saveAppState();
+          updatePinSettingsUI();
+          showToast('ปิดรหัส PIN เรียบร้อยแล้ว', '🔓');
+        }
+      );
+    }
+
+    function updatePinSettingsUI() {
+      const hasPin = Boolean(appState.settings.pinCode);
+      const badge = document.getElementById('pin-status-badge');
+      const desc = document.getElementById('pin-status-desc');
+      const btnDisable = document.getElementById('btn-disable-pin');
+      const headerLockBtn = document.getElementById('header-lock-btn');
+
+      if (hasPin) {
+        badge.textContent = `เปิดอยู่ (${appState.settings.pinCode.length} หลัก)`;
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+        desc.textContent = 'แอปจะถามรหัส PIN ทุกครั้งที่เปิดหรือกดล็อกหน้าจอ';
+        btnDisable.classList.remove('hidden');
+        headerLockBtn.classList.remove('hidden');
+      } else {
+        badge.textContent = 'ปิดอยู่';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-caramel-100 text-caramel-600';
+        desc.textContent = 'ยังไม่ได้ตั้งรหัส PIN ป้องกันการเข้าแอป';
+        btnDisable.classList.add('hidden');
+        headerLockBtn.classList.add('hidden');
+      }
+    }
+
+    // ==================== 4. NAVIGATION TABS ====================
+    function switchTab(tabName) {
+      ['compare', 'recipes', 'settings'].forEach(t => {
+        const mainEl = document.getElementById(`tab-${t}`);
+        const navEl = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          mainEl.classList.remove('hidden');
+          navEl.className = 'nav-btn flex flex-col items-center justify-center py-2 px-2 rounded-2xl bg-butter-200 text-caramel-900 font-display font-bold transition';
+        } else {
+          mainEl.classList.add('hidden');
+          navEl.className = 'nav-btn flex flex-col items-center justify-center py-2 px-2 rounded-2xl text-caramel-500 hover:bg-caramel-50 font-display font-semibold transition';
+        }
+      });
+
+      if (tabName === 'recipes') {
+        document.getElementById('global-profit-input').value = appState.settings.defaultProfitPercent;
+        renderRecipes();
+      }
+    }
+
+    // ==================== 5. CATEGORIES MANAGEMENT ====================
+    function renderCategoryPills() {
+      const container = document.getElementById('category-pills');
+      const allCats = ['ทั้งหมด', ...appState.categories];
+      container.innerHTML = allCats.map(cat => {
+        const active = selectedCategory === cat;
+        return `
+          <button onclick="selectCategory('${escapeHtml(cat)}')" 
+            class="px-3.5 py-1.5 rounded-full text-xs font-display font-semibold whitespace-nowrap transition ${
+              active
+                ? 'bg-caramel-700 text-butter-100 shadow-sm'
+                : 'bg-white text-caramel-700 border border-caramel-200/80 hover:bg-butter-100'
+            }">
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryPills();
+      renderProducts();
+    }
+
+    function openCategoryModal() {
+      renderManageCategoryList();
+      document.getElementById('category-modal').classList.remove('hidden');
+      document.getElementById('category-modal').classList.add('flex');
+    }
+
+    function closeCategoryModal() {
+      document.getElementById('category-modal').classList.add('hidden');
+      document.getElementById('category-modal').classList.remove('flex');
+    }
+
+    function addNewCategory() {
+      const input = document.getElementById('new-category-input');
+      const val = input.value.trim();
+      if (!val) return;
+      if (appState.categories.includes(val)) {
+        showToast('มีชื่อกลุ่มนี้อยู่แล้ว', '⚠️');
+        return;
+      }
+      appState.categories.push(val);
+      saveAppState();
+      input.value = '';
+      renderManageCategoryList();
+      renderCategoryPills();
+      showToast(`เพิ่มกลุ่ม "${val}" แล้ว`, '🏷️');
+    }
+
+    function deleteCategory(cat) {
+      if (appState.categories.length <= 1) {
+        showToast('ต้องมีกลุ่มสินค้าอย่างน้อย 1 กลุ่ม', '⚠️');
+        return;
+      }
+      appState.categories = appState.categories.filter(c => c !== cat);
+      if (selectedCategory === cat) selectedCategory = 'ทั้งหมด';
+      saveAppState();
+      renderManageCategoryList();
+      renderCategoryPills();
+      renderProducts();
+    }
+
+    function renderManageCategoryList() {
+      const list = document.getElementById('manage-category-list');
+      list.innerHTML = appState.categories.map(cat => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-caramel-50 border border-caramel-200/70">
+          <span class="text-xs font-semibold text-caramel-800">${escapeHtml(cat)}</span>
+          <button onclick="deleteCategory('${escapeHtml(cat)}')" class="text-red-500 hover:text-red-700 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 6. PRODUCTS & PRICE COMPARISON ====================
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      renderProducts();
+    }
+
+    function getProductComparisonStats(product) {
+      if (!product.stores || product.stores.length === 0) return null;
+      const evaluated = product.stores.map(s => {
+        const qty = parseFloat(s.quantity) || 1;
+        const price = parseFloat(s.price) || 0;
+        const unitPrice = price / qty;
+        return { ...s, qty, price, unitPrice };
+      });
+      // Sort ascending by unitPrice (cheapest per unit first)
+      evaluated.sort((a, b) => a.unitPrice - b.unitPrice);
+      const cheapest = evaluated[0];
+      const second = evaluated.length > 1 ? evaluated[1] : null;
+      return { evaluated, cheapest, second };
+    }
+
+    function renderProducts() {
+      const searchInput = document.getElementById('search-input');
+      const clearBtn = document.getElementById('clear-search-btn');
+      const query = searchInput.value.trim().toLowerCase();
+
+      if (query.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      document.getElementById('total-products-count').textContent = appState.products.length;
+
+      const filtered = appState.products.filter(p => {
+        const matchCat = selectedCategory === 'ทั้งหมด' || p.category === selectedCategory;
+        if (!matchCat) return false;
+        if (!query) return true;
+        const inName = p.name.toLowerCase().includes(query);
+        const inBarcode = (p.barcode || '').toLowerCase().includes(query);
+        const inStores = (p.stores || []).some(s => s.storeName.toLowerCase().includes(query));
+        return inName || inBarcode || inStores;
+      });
+
+      const container = document.getElementById('product-list');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-caramel-200/70 shadow-soft space-y-3">
+            <div class="sticker mx-auto">
+              <svg width="64" height="64" viewBox="0 0 70 70" fill="none">
+                <circle cx="35" cy="35" r="30" fill="#FFF9DB" stroke="#FFF" stroke-width="4"/>
+                <circle cx="32" cy="32" r="12" fill="#FFE27A" stroke="#784B2A" stroke-width="2.5"/>
+                <path d="M41 41L50 50" stroke="#784B2A" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M50 18L51.5 21L54.5 22.5L51.5 24L50 27L48.5 24L45.5 22.5L48.5 21L50 18Z" fill="#F5B800"/>
+              </svg>
+            </div>
+            <h4 class="font-display font-bold text-caramel-800 text-base">
+              ${appState.products.length === 0 ? 'ยังไม่มีรายการสินค้า' : 'ไม่พบสินค้าที่ค้นหา'}
+            </h4>
+            <p class="text-xs text-caramel-600 max-w-xs mx-auto">
+              ${appState.products.length === 0
+                ? 'กดปุ่ม "+ เพิ่มสินค้า" ด้านบน เพื่อบันทึกและเปรียบเทียบราคาแต่ละร้านได้เลย'
+                : 'ลองเปลี่ยนคำค้นหาหรือเลือกดูหมวดหมู่ "ทั้งหมด"'}
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const shortUnit = (u) => {
+        if (!u) return 'หน่วย';
+        const m = u.match(/\(([^)]+)\)/);
+        return m ? m[1] : u.split(' ')[0];
+      };
+
+      container.innerHTML = filtered.map(product => {
+        const stats = getProductComparisonStats(product);
+        const unitLabel = shortUnit(product.unit);
+
+        let storesHtml = '';
+        if (stats && stats.evaluated.length > 0) {
+          storesHtml = stats.evaluated.map((store, idx) => {
+            const isCheapest = idx === 0 && stats.evaluated.length > 1;
+            const isSingle = stats.evaluated.length === 1;
+            const diffPerUnit = isCheapest && stats.second ? (stats.second.unitPrice - store.unitPrice) : 0;
+            const diffPercent = isCheapest && stats.second && stats.second.unitPrice > 0
+              ? Math.round((diffPerUnit / stats.second.unitPrice) * 100)
+              : 0;
+
+            return `
+              <div class="p-3 rounded-2xl transition ${
+                isCheapest
+                  ? 'bg-butter-100/90 border-2 border-butter-400 shadow-xs'
+                  : 'bg-caramel-50/80 border border-caramel-200/70'
+              }">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="font-display font-bold text-sm text-caramel-900 truncate">${escapeHtml(store.storeName)}</span>
+                      ${isSingle ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-butter-300 text-caramel-900">ราคาอ้างอิง</span>` : ''}
+                    </div>
+                    <p class="text-xs text-caramel-600 mt-0.5">
+                      ปริมาณ <strong class="text-caramel-800">${formatNum(store.qty)} ${escapeHtml(unitLabel)}</strong> • ราคา <strong class="text-caramel-900">${formatMoney(store.price)} ฿</strong>
+                    </p>
+                  </div>
+
+                  <div class="text-right shrink-0">
+                    <div class="font-display font-bold text-sm text-caramel-900">
+                      ${formatUnitPrice(store.unitPrice)} <span class="text-[11px] font-normal text-caramel-600">฿/${escapeHtml(unitLabel)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                ${isCheapest ? `
+                  <div class="mt-2 pt-2 border-t border-butter-300/80 flex items-center justify-between flex-wrap gap-1.5">
+                    <span class="cheaper-badge inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-display font-bold">
+                      <span>🔥 ถูกกว่า</span>
+                      <span>ประหยัด ${formatUnitPrice(diffPerUnit)} ฿/${escapeHtml(unitLabel)} (${diffPercent}%)</span>
+                    </span>
+                    <span class="text-[11px] font-semibold text-caramel-700">คุ้มที่สุด!</span>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+
+        return `
+          <div class="relative bg-white rounded-3xl p-4 shadow-soft border border-caramel-200/70 space-y-3">
+            <!-- Card Header -->
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-caramel-100 text-caramel-700">
+                    ${escapeHtml(product.category || 'ทั่วไป')}
+                  </span>
+                  ${product.barcode ? `
+                    <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-caramel-50 text-caramel-500 border border-caramel-200/60">
+                      🏷️ ${escapeHtml(product.barcode)}
+                    </span>
+                  ` : ''}
+                </div>
+                <h3 class="font-display font-bold text-base text-caramel-900 mt-1.5">${escapeHtml(product.name)}</h3>
+              </div>
+
+              <!-- Edit / Delete Buttons -->
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openProductModal('${product.id}')" title="แก้ไข" class="p-2 rounded-xl bg-butter-100 hover:bg-butter-200 text-caramel-800 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button onclick="confirmDeleteProduct('${product.id}')" title="ลบ" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Store Price List -->
+            <div class="space-y-2">
+              ${storesHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 7. ADD / EDIT PRODUCT MODAL ====================
+    function openProductModal(productId = null) {
+      const catSelect = document.getElementById('prod-category');
+      catSelect.innerHTML = appState.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      const container = document.getElementById('store-inputs-container');
+      container.innerHTML = '';
+
+      if (productId) {
+        const prod = appState.products.find(p => p.id === productId);
+        if (!prod) return;
+        document.getElementById('product-modal-title').textContent = 'แก้ไขข้อมูลสินค้า';
+        document.getElementById('edit-product-id').value = prod.id;
+        document.getElementById('prod-name').value = prod.name;
+        document.getElementById('prod-category').value = prod.category || appState.categories[0];
+        document.getElementById('prod-unit').value = prod.unit || 'กรัม (g)';
+        document.getElementById('prod-barcode').value = prod.barcode || '';
+
+        (prod.stores || []).forEach(st => addStoreInputRow(st));
+      } else {
+        document.getElementById('product-modal-title').textContent = 'เพิ่มสินค้าเปรียบเทียบ';
+        document.getElementById('edit-product-id').value = '';
+        document.getElementById('prod-name').value = '';
+        document.getElementById('prod-category').value = selectedCategory !== 'ทั้งหมด' ? selectedCategory : appState.categories[0];
+        document.getElementById('prod-unit').value = 'กรัม (g)';
+        document.getElementById('prod-barcode').value = '';
+
+        // Default 2 store rows for easy comparison
+        addStoreInputRow({ storeName: '', quantity: '', price: '' });
+        addStoreInputRow({ storeName: '', quantity: '', price: '' });
+      }
+
+      document.getElementById('product-modal').classList.remove('hidden');
+      document.getElementById('product-modal').classList.add('flex');
+    }
+
+    function closeProductModal() {
+      document.getElementById('product-modal').classList.add('hidden');
+      document.getElementById('product-modal').classList.remove('flex');
+    }
+
+    function addStoreInputRow(data = { storeName: '', quantity: '', price: '' }) {
+      const container = document.getElementById('store-inputs-container');
+      const unitSelect = document.getElementById('prod-unit').value;
+      const m = unitSelect.match(/\(([^)]+)\)/);
+      const shortU = m ? m[1] : unitSelect.split(' ')[0];
+
+      const row = document.createElement('div');
+      row.className = 'store-row bg-white p-3 rounded-2xl border border-caramel-200/80 space-y-2 relative';
+      row.innerHTML = `
+        <div class="flex items-center gap-2">
+          <input type="text" placeholder="ชื่อร้านค้า เช่น แม็คโคร, โลตัส, Shopee" value="${escapeHtml(data.storeName || '')}"
+            class="store-name-inp flex-1 px-3 py-2 rounded-xl bg-caramel-50 border border-caramel-200 text-xs font-semibold text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+          <button type="button" onclick="removeStoreInputRow(this)" class="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-caramel-600 mb-0.5">ปริมาณ (<span class="unit-hint">${escapeHtml(shortU)}</span>)</label>
+            <input type="number" step="any" min="0.0001" placeholder="เช่น 1000" value="${data.quantity || ''}"
+              class="store-qty-inp w-full px-3 py-2 rounded-xl bg-caramel-50 border border-caramel-200 text-xs font-bold text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-caramel-600 mb-0.5">ราคาขาย (บาท)</label>
+            <input type="number" step="any" min="0" placeholder="เช่น 65" value="${data.price || ''}"
+              class="store-price-inp w-full px-3 py-2 rounded-xl bg-caramel-50 border border-caramel-200 text-xs font-bold text-caramel-900 focus:outline-none focus:ring-2 focus:ring-butter-400" />
+          </div>
+        </div>
+      `;
+      container.appendChild(row);
+    }
+
+    function removeStoreInputRow(btn) {
+      const rows = document.querySelectorAll('#store-inputs-container .store-row');
+      if (rows.length <= 1) {
+        showToast('ต้องมีข้อมูลร้านค้าอย่างน้อย 1 ร้าน', '⚠️');
+        return;
+      }
+      btn.closest('.store-row').remove();
+    }
+
+    function updateStoreUnitLabels() {
+      const unitSelect = document.getElementById('prod-unit').value;
+      const m = unitSelect.match(/\(([^)]+)\)/);
+      const shortU = m ? m[1] : unitSelect.split(' ')[0];
+      document.querySelectorAll('.unit-hint').forEach(el => el.textContent = shortU);
+    }
+
+    function saveProduct() {
+      const id = document.getElementById('edit-product-id').value;
+      const name = document.getElementById('prod-name').value.trim();
+      const category = document.getElementById('prod-category').value;
+      const unit = document.getElementById('prod-unit').value;
+      const barcode = document.getElementById('prod-barcode').value.trim();
+
+      if (!name) {
+        showToast('กรุณากรอกชื่อสินค้า', '⚠️');
+        return;
+      }
+
+      const storeRows = document.querySelectorAll('#store-inputs-container .store-row');
+      const stores = [];
+      storeRows.forEach(row => {
+        const storeName = row.querySelector('.store-name-inp').value.trim();
+        const quantity = parseFloat(row.querySelector('.store-qty-inp').value);
+        const price = parseFloat(row.querySelector('.store-price-inp').value);
+        if (storeName && quantity > 0 && !isNaN(price) && price >= 0) {
+          stores.push({ storeName, quantity, price });
+        }
+      });
+
+      if (stores.length === 0) {
+        showToast('กรุณากรอกข้อมูลร้านค้า ปริมาณ และราคาอย่างน้อย 1 ร้าน', '⚠️');
+        return;
+      }
+
+      if (id) {
+        const idx = appState.products.findIndex(p => p.id === id);
+        if (idx !== -1) {
+          appState.products[idx] = { ...appState.products[idx], name, category, unit, barcode, stores };
+        }
+      } else {
+        appState.products.unshift({
+          id: 'prod_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          category,
+          unit,
+          barcode,
+          stores
+        });
+      }
+
+      saveAppState();
+      closeProductModal();
+      renderProducts();
+      renderRecipes(); // Update recipe costs automatically if ingredient prices changed
+      showToast('บันทึกข้อมูลสินค้าเรียบร้อย ✨', '✅');
+    }
+
+    function confirmDeleteProduct(productId) {
+      const prod = appState.products.find(p => p.id === productId);
+      if (!prod) return;
+      openConfirmDialog(
+        'ลบรายการสินค้า',
+        `ต้องการลบ "${prod.name}" ออกจากรายการใช่หรือไม่?`,
+        () => {
+          appState.products = appState.products.filter(p => p.id !== productId);
+          saveAppState();
+          renderProducts();
+          renderRecipes();
+          showToast('ลบรายการสินค้าแล้ว', '🗑️');
+        }
+      );
+    }
+
+    // ==================== 8. RECIPE & COST CALCULATOR ====================
+    function updateGlobalProfit(val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num >= 0) {
+        appState.settings.defaultProfitPercent = num;
+        saveAppState();
+        showToast(`บันทึก % กำไรเริ่มต้นเป็น ${num}% แล้ว`, '✨');
+      }
+    }
+
+    function calculateRecipeMetrics(recipe) {
+      let totalCost = 0;
+      const details = (recipe.ingredients || []).map(item => {
+        const prod = appState.products.find(p => p.id === item.productId);
+        const amount = parseFloat(item.amount) || 0;
+        if (!prod) {
+          return { name: '(ไม่พบวัตถุดิบ)', amount, unit: '', cost: 0, cheapestStore: '-' };
+        }
+        const stats = getProductComparisonStats(prod);
+        const unitPrice = stats && stats.cheapest ? stats.cheapest.unitPrice : 0;
+        const cheapestStore = stats && stats.cheapest ? stats.cheapest.storeName : '-';
+        const cost = unitPrice * amount;
+        totalCost += cost;
+
+        const m = (prod.unit || '').match(/\(([^)]+)\)/);
+        const shortU = m ? m[1] : (prod.unit || '').split(' ')[0];
+        return { name: prod.name, amount, unit: shortU, cost, cheapestStore };
+      });
+
+      const yieldCount = Math.max(1, parseInt(recipe.yieldCount) || 1);
+      const profitPercent = parseFloat(recipe.profitPercent) ?? appState.settings.defaultProfitPercent;
+      const costPerUnit = totalCost / yieldCount;
+      const suggestedPrice = costPerUnit * (1 + profitPercent / 100);
+      const profitPerUnit = suggestedPrice - costPerUnit;
+
+      return { totalCost, yieldCount, profitPercent, costPerUnit, suggestedPrice, profitPerUnit, details };
+    }
+
+    function renderRecipes() {
+      const container = document.getElementById('recipe-list');
+      document.getElementById('recipe-count').textContent = appState.recipes.length;
+
+      if (appState.recipes.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-caramel-200/70 shadow-soft space-y-3">
+            <div class="sticker mx-auto">
+              <svg width="64" height="64" viewBox="0 0 70 70" fill="none">
+                <circle cx="35" cy="35" r="30" fill="#FFF9DB" stroke="#FFF" stroke-width="4"/>
+                <path d="M25 28H45L42 49C41.7 50.7 40.2 52 38.5 52H31.5C29.8 52 28.3 50.7 28 49L25 28Z" fill="#B8824B" stroke="#5C3820" stroke-width="2.5"/>
+                <rect x="22" y="24" width="26" height="4" rx="2" fill="#FFD03B" stroke="#5C3820" stroke-width="2"/>
+              </svg>
+            </div>
+            <h4 class="font-display font-bold text-caramel-800 text-base">ยังไม่มีสูตรเมนู</h4>
+            <p class="text-xs text-caramel-600 max-w-xs mx-auto">
+              กดปุ่ม "+ สร้างสูตรใหม่" เพื่อรวมสัดส่วนวัตถุดิบและคำนวณต้นทุนต่อแก้ว/ชิ้นอัตโนมัติ
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = appState.recipes.map(rec => {
+        const m = calculateRecipeMetrics(rec);
+        const ingListHtml = m.details.map(d => `
+          <div class="flex items-center justify-between text-xs py-1 border-b border-caramel-100 last:border-none">
+            <div class="truncate pr-2">
+              <span class="font-semibold text-caramel-800">${escapeHtml(d.name)}</span>
+              <span class="text-caramel-500">(${formatNum(d.amount)} ${escapeHtml(d.unit)})</span>
+              <span class="text-[10px] text-caramel-400 block">ร้านถูกสุด: ${escapeHtml(d.cheapestStore)}</span>
+            </div>
+            <span class="font-bold text-caramel-800 shrink-0">${formatMoney(d.cost)} ฿</span>
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-white rounded-3xl p-4 shadow-soft border border-caramel-200/70 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h4 class="font-display font-bold text-base text-caramel-900">${escapeHtml(rec.name)}</h4>
+                <p class="text-xs text-caramel-600 mt-0.5">
+                  ทำได้ <strong>${m.yieldCount}</strong> แก้ว/ชิ้น • เป้าหมายกำไร <strong>${m.profitPercent}%</strong>
+                </p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openRecipeModal('${rec.id}')" class="p-2 rounded-xl bg-butter-100 hover:bg-butter-200 text-caramel-800">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button onclick="confirmDeleteRecipe('${rec.id}')" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-500">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Ingredients Breakdown -->
+            <div class="bg-caramel-50/80 rounded-2xl p-3 border border-caramel-200/60">
+              ${ingListHtml}
+            </div>
+
+            <!-- Cost & Price Summary -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="bg-butter-100 rounded-2xl p-3 border border-butter-300/80">
+                <span class="text-[11px] font-semibold text-caramel-700 block">ต้นทุนต่อ 1 แก้ว/ชิ้น</span>
+                <span class="font-display font-bold text-lg text-caramel-900">${formatMoney(m.costPerUnit)} ฿</span>
+                <span class="text-[10px] text-caramel-500 block">รวมทั้งสูตร ${formatMoney(m.totalCost)} ฿</span>
+              </div>
+              <div class="bg-emerald-50 rounded-2xl p-3 border border-emerald-200">
+                <span class="text-[11px] font-semibold text-emerald-800 block">ราคาขายแนะนำ (+${m.profitPercent}%)</span>
+                <span class="font-display font-bold text-lg text-emerald-700">${formatMoney(m.suggestedPrice)} ฿</span>
+                <span class="text-[10px] text-emerald-600 block">กำไรสุทธิ ${formatMoney(m.profitPerUnit)} ฿/หน่วย</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openRecipeModal(recipeId = null) {
+      if (appState.products.length === 0) {
+        showToast('กรุณาเพิ่มรายการสินค้า/วัตถุดิบในแท็บ "เทียบราคา" ก่อนสร้างสูตร', '⚠️');
+        return;
+      }
+
+      const container = document.getElementById('recipe-ingredients-container');
+      container.innerHTML = '';
+
+      if (recipeId) {
+        const rec = appState.recipes.find(r => r.id === recipeId);
+        if (!rec) return;
+        document.getElementById('recipe-modal-title').textContent = 'แก้ไขสูตรเมนู';
+        document.getElementById('edit-recipe-id').value = rec.id;
+        document.getElementById('rec-name').value = rec.name;
+        document.getElementById('rec-yield').value = rec.yieldCount || 1;
+        document.getElementById('rec-profit').value = rec.profitPercent ?? appState.settings.defaultProfitPercent;
+
+        (rec.ingredients || []).forEach(ing => addRecipeIngredientRow(ing));
+      } else {
+        document.getElementById('recipe-modal-title').textContent = 'สร้างสูตรเมนูใหม่';
+        document.getElementById('edit-recipe-id').value = '';
+        document.getElementById('rec-name').value = '';
+        document.getElementById('rec-yield').value = 1;
+        document.getElementById('rec-profit').value = appState.settings.defaultProfitPercent;
+
+        addRecipeIngredientRow();
+      }
+
+      previewRecipeCalculation();
+      document.getElementById('recipe-modal').classList.remove('hidden');
+      document.getElementById('recipe-modal').classList.add('flex');
+    }
+
+    function closeRecipeModal() {
+      document.getElementById('recipe-modal').classList.add('hidden');
+      document.getElementById('recipe-modal').classList.remove('flex');
+    }
+
+    function addRecipeIngredientRow(data = { productId: '', amount: '' }) {
+      const container = document.getElementById('recipe-ingredients-container');
+      const optionsHtml = appState.products.map(p => {
+        const m = (p.unit || '').match(/\(([^)]+)\)/);
+        const shortU = m ? m[1] : (p.unit || '').split(' ')[0];
+        const selected = p.id === data.productId ? 'selected' : '';
+        return `<option value="${p.id}" ${selected}>${escapeHtml(p.name)} (${escapeHtml(shortU)})</option>`;
+      }).join('');
+
+      const row = document.createElement('div');
+      row.className = 'rec-ing-row flex items-center gap-2 bg-white p-2.5 rounded-2xl border border-caramel-200';
+      row.innerHTML = `
+        <select onchange="previewRecipeCalculation()" class="rec-prod-sel flex-1 px-2.5 py-2 rounded-xl bg-caramel-50 border border-caramel-200 text-xs font-semibold text-caramel-900 focus:outline-none">
+          ${optionsHtml}
+        </select>
+        <input type="number" step="any" min="0.0001" placeholder="ปริมาณ" value="${data.amount || ''}" oninput="previewRecipeCalculation()"
+          class="rec-amt-inp w-24 px-2.5 py-2 rounded-xl bg-caramel-50 border border-caramel-200 text-xs font-bold text-caramel-900 focus:outline-none" />
+        <button type="button" onclick="removeRecipeIngredientRow(this)" class="p-1.5 text-red-400 hover:text-red-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+
+    function removeRecipeIngredientRow(btn) {
+      const rows = document.querySelectorAll('#recipe-ingredients-container .rec-ing-row');
+      if (rows.length <= 1) {
+        showToast('ต้องมีวัตถุดิบอย่างน้อย 1 รายการ', '⚠️');
+        return;
+      }
+      btn.closest('.rec-ing-row').remove();
+      previewRecipeCalculation();
+    }
+
+    function collectRecipeFormData() {
+      const name = document.getElementById('rec-name').value.trim();
+      const yieldCount = Math.max(1, parseInt(document.getElementById('rec-yield').value) || 1);
+      const profitPercent = Math.max(0, parseFloat(document.getElementById('rec-profit').value) || 0);
+      const ingredients = [];
+      document.querySelectorAll('#recipe-ingredients-container .rec-ing-row').forEach(row => {
+        const productId = row.querySelector('.rec-prod-sel').value;
+        const amount = parseFloat(row.querySelector('.rec-amt-inp').value);
+        if (productId && amount > 0) {
+          ingredients.push({ productId, amount });
+        }
+      });
+      return { name, yieldCount, profitPercent, ingredients };
+    }
+
+    function previewRecipeCalculation() {
+      const draft = collectRecipeFormData();
+      const metrics = calculateRecipeMetrics(draft);
+      document.getElementById('preview-total-cost').textContent = `${formatMoney(metrics.totalCost)} ฿`;
+      document.getElementById('preview-unit-cost').textContent = `${formatMoney(metrics.costPerUnit)} ฿`;
+      document.getElementById('preview-sell-price').textContent = `${formatMoney(metrics.suggestedPrice)} ฿`;
+    }
+
+    function saveRecipe() {
+      const id = document.getElementById('edit-recipe-id').value;
+      const data = collectRecipeFormData();
+
+      if (!data.name) {
+        showToast('กรุณากรอกชื่อเมนู', '⚠️');
+        return;
+      }
+      if (data.ingredients.length === 0) {
+        showToast('กรุณาระบุปริมาณวัตถุดิบอย่างน้อย 1 รายการ', '⚠️');
+        return;
+      }
+
+      // Remember latest profit percentage automatically
+      appState.settings.defaultProfitPercent = data.profitPercent;
+
+      if (id) {
+        const idx = appState.recipes.findIndex(r => r.id === id);
+        if (idx !== -1) {
+          appState.recipes[idx] = { ...appState.recipes[idx], ...data };
+        }
+      } else {
+        appState.recipes.unshift({
+          id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          ...data
+        });
+      }
+
+      saveAppState();
+      closeRecipeModal();
+      renderRecipes();
+      showToast('บันทึกสูตรเมนูเรียบร้อย ✨', '✅');
+    }
+
+    function confirmDeleteRecipe(recipeId) {
+      const rec = appState.recipes.find(r => r.id === recipeId);
+      if (!rec) return;
+      openConfirmDialog(
+        'ลบสูตรเมนู',
+        `ต้องการลบสูตร "${rec.name}" ใช่หรือไม่?`,
+        () => {
+          appState.recipes = appState.recipes.filter(r => r.id !== recipeId);
+          saveAppState();
+          renderRecipes();
+          showToast('ลบสูตรเมนูแล้ว', '🗑️');
+        }
+      );
+    }
+
+    // ==================== 9. BARCODE SCANNER ====================
+    function openBarcodeScanner(target) {
+      scannerTarget = target;
+      const modal = document.getElementById('scanner-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      try {
+        html5QrCode = new Html5Qrcode("qr-reader");
+        html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 240, height: 140 } },
+          (decodedText) => {
+            closeBarcodeScanner();
+            if (scannerTarget === 'search') {
+              switchTab('compare');
+              document.getElementById('search-input').value = decodedText;
+              renderProducts();
+              showToast(`พบบาร์โค้ด: ${decodedText}`, '🏷️');
+            } else if (scannerTarget === 'product') {
+              document.getElementById('prod-barcode').value = decodedText;
+              showToast(`สแกนบาร์โค้ดสำเร็จ: ${decodedText}`, '✅');
+            }
+          },
+          () => {}
+        ).catch(() => {
+          closeBarcodeScanner();
+          showToast('ไม่สามารถเปิดกล้องได้ (โปรดอนุญาตสิทธิ์กล้องบน HTTPS)', '📷');
+        });
+      } catch (e) {
+        closeBarcodeScanner();
+        showToast('อุปกรณ์ไม่รองรับการสแกนกล้อง', '⚠️');
+      }
+    }
+
+    function closeBarcodeScanner() {
+      const modal = document.getElementById('scanner-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => {
+          html5QrCode.clear();
+          html5QrCode = null;
+        }).catch(() => {});
+      }
+    }
+
+    // ==================== 10. EXPORT & IMPORT JSON BACKUP ====================
+    function exportBackupJSON() {
+      try {
+        const exportObj = {
+          app: 'Saveping',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: appState
+        };
+        const jsonStr = JSON.stringify(exportObj, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `saveping-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('ส่งออกไฟล์สำรอง .json สำเร็จ', '📦');
+      } catch (err) {
+        showToast('ไม่สามารถส่งออกไฟล์ได้', '⚠️');
+      }
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedData = parsed.data ? parsed.data : parsed;
+
+          if (!Array.isArray(importedData.products) || !Array.isArray(importedData.recipes)) {
+            showToast('รูปแบบไฟล์สำรองไม่ถูกต้อง', '⚠️');
+            return;
+          }
+
+          openConfirmDialog(
+            'ยืนยันการนำเข้าไฟล์สำรอง',
+            `พบสินค้า ${importedData.products.length} รายการ และสูตร ${importedData.recipes.length} สูตร ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์นี้ ต้องการดำเนินการต่อหรือไม่?`,
+            () => {
+              appState = {
+                categories: Array.isArray(importedData.categories) && importedData.categories.length > 0
+                  ? importedData.categories
+                  : appState.categories,
+                products: importedData.products,
+                recipes: importedData.recipes,
+                settings: {
+                  defaultProfitPercent: importedData.settings?.defaultProfitPercent ?? appState.settings.defaultProfitPercent,
+                  pinCode: importedData.settings?.pinCode !== undefined ? importedData.settings.pinCode : appState.settings.pinCode
+                }
+              };
+              saveAppState();
+              renderCategoryPills();
+              renderProducts();
+              renderRecipes();
+              updatePinSettingsUI();
+              showToast('นำเข้าข้อมูลสำรองเรียบร้อยแล้ว ✨', '🎉');
+            }
+          );
+        } catch (err) {
+          showToast('ไฟล์ .json เสียหายหรืออ่านไม่ได้', '⚠️');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== 11. IN-APP DIALOG & TOAST HELPERS ====================
+    let confirmCallback = null;
+
+    function openConfirmDialog(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const dialog = document.getElementById('confirm-dialog');
+      dialog.classList.remove('hidden');
+      dialog.classList.add('flex');
+    }
+
+    function closeConfirmDialog() {
+      const dialog = document.getElementById('confirm-dialog');
+      dialog.classList.add('hidden');
+      dialog.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmDialog);
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmDialog();
+    });
+
+    let toastTimer = null;
+    function showToast(text, icon = '✨') {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-text').textContent = text;
+      document.getElementById('toast-icon').textContent = icon;
+
+      box.classList.remove('opacity-0', '-translate-y-4');
+      box.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100', 'translate-y-0');
+        box.classList.add('opacity-0', '-translate-y-4');
+      }, 2500);
+    }
+
+    // ==================== 12. FORMATTING & SECURITY HELPERS ====================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatMoney(num) {
+      const n = parseFloat(num) || 0;
+      return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatUnitPrice(num) {
+      const n = parseFloat(num) || 0;
+      if (n < 1 && n > 0) {
+        return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      }
+      return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatNum(num) {
+      const n = parseFloat(num) || 0;
+      return n.toLocaleString('th-TH', { maximumFractionDigits: 3 });
+    }
+
+    // ==================== INITIALIZE ON LOAD ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAppState();
+      registerOfflineServiceWorker();
+      initPinSecurity();
+      renderCategoryPills();
+      renderProducts();
+      renderRecipes();
+    });
+  </script>
+</body>
+</html>
